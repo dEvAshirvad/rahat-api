@@ -48,10 +48,17 @@ export class CaseService {
   // Auto-assign users for different roles
   private async autoAssignUsers(tehsildarId: string): Promise<RoleUserMap> {
     try {
+      const tehsildar = await db.collection('user').findOne({
+        _id: new ObjectId(tehsildarId),
+      });
+      const tehsildarJurisdiction = tehsildar?.jurisdiction || 'raipur';
+
       // Get users for each role
       const [sdm, rahatShakha, oic, additionalCollector, collector] =
         await Promise.all([
-          db.collection('user').findOne({ rahatRole: 'sdm' }),
+          db
+            .collection('user')
+            .findOne({ rahatRole: 'sdm', jurisdiction: tehsildarJurisdiction }),
           db.collection('user').findOne({ rahatRole: 'rahat-shakha' }),
           db.collection('user').findOne({ rahatRole: 'oic' }),
           db.collection('user').findOne({ rahatRole: 'additional-collector' }),
