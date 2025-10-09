@@ -83,6 +83,7 @@ export class CaseService {
   // Create a new case
   async createCase(
     caseData: CreateCase,
+    caseType: 'unnatural-death' | 'hit-and-run',
     thanaInchargeId: string,
     userId: string,
     userRole: string
@@ -104,6 +105,7 @@ export class CaseService {
       // Create case with initial stage and roles
       const newCase = new CaseModel({
         ...caseData,
+        caseType,
         roleUserMap,
         createdBy: userId,
         stage: 'created',
@@ -348,49 +350,17 @@ export class CaseService {
       let newCurrentRoles = [...caseDoc.currentRoles];
       let newRemarks = [...caseDoc.remarks];
 
-      // Define valid actions for each stage and role combination
-      const validActionsByStageAndRole: Record<
-        string,
-        Record<string, string[]>
-      > = {
-        created: {
-          tehsildar: ['forward'],
-        },
-        doc_upload: {
-          tehsildar: ['forward'],
-          'thana-incharge': ['forward'],
-        },
-        sdm_review: {
-          sdm: ['approve', 'reject'],
-        },
-        rahat_shakha_review: {
-          'rahat-shakha': ['approve', 'reject'],
-        },
-        oic_review: {
-          oic: ['approve', 'reject'],
-        },
-        additional_collector_review: {
-          'additional-collector': ['approve', 'reject'],
-        },
-        collector_approval: {
-          collector: ['approve', 'reject', 'terminate'],
-        },
-        additional_collector_2: {
-          'additional-collector': ['release_notice'],
-        },
-        closed: {
-          tehsildar: [], // No actions allowed in closed stage
-        },
-      };
-
-      // Validate if the action is allowed for the current stage and user role
-      const allowedActions =
-        validActionsByStageAndRole[caseDoc.stage]?.[userRole] || [];
+      // Get valid actions based on case type
+      const allowedActions = this.getValidActions(
+        caseDoc.stage,
+        userRole,
+        caseDoc.caseType
+      );
       if (!allowedActions.includes(action)) {
         throw new APIError({
           STATUS: 403,
           TITLE: 'Action Not Allowed',
-          MESSAGE: `Action '${action}' is not allowed for role '${userRole}' in stage '${caseDoc.stage}'. Allowed actions: ${allowedActions.join(', ')}`,
+          MESSAGE: `Action '${action}' is not allowed for role '${userRole}' in stage '${caseDoc.stage}' for ${caseDoc.caseType} cases. Allowed actions: ${allowedActions.join(', ')}`,
         });
       }
 
@@ -477,8 +447,14 @@ export class CaseService {
 
         case 'rahat_shakha_review':
           if (action === 'approve') {
-            newStage = 'oic_review';
-            newCurrentRoles = ['oic'];
+            // For hit-and-run, skip OIC and go to additional_collector_review
+            if (caseDoc.caseType === 'hit-and-run') {
+              newStage = 'additional_collector_review';
+              newCurrentRoles = ['additional-collector'];
+            } else {
+              newStage = 'oic_review';
+              newCurrentRoles = ['oic'];
+            }
             newRemarks.push({
               stage: 4,
               remark: 'Approved by Rahat Shakha',
@@ -546,29 +522,49 @@ export class CaseService {
 
         case 'collector_approval':
           if (action === 'approve') {
-            newStage = 'additional_collector_2';
-            newCurrentRoles = ['additional-collector'];
-            newRemarks.push({
-              stage: 7,
-              remark: 'OBEY order issued',
-              userId: actionUserId,
-              date: new Date(),
-            });
+            if (caseDoc.caseType === 'hit-and-run') {
+              // Hit-and-run cases go directly to closed
+              newStage = 'closed';
+              newStatus = 'closed';
+              newCurrentRoles = ['tehsildar'];
+              newRemarks.push({
+                stage: 6,
+                remark: 'Approved by Collector - Case closed automatically',
+                userId: actionUserId,
+                date: new Date(),
+              });
+            } else {
+              // Unnatural death cases go to additional_collector_2
+              newStage = 'additional_collector_2';
+              newCurrentRoles = ['additional-collector'];
+              newRemarks.push({
+                stage: 7,
+                remark: 'OBEY order issued',
+                userId: actionUserId,
+                date: new Date(),
+              });
+            }
           } else if (action === 'reject') {
-            newStage = 'additional_collector_review';
-            newCurrentRoles = ['additional-collector'];
+            if (caseDoc.caseType === 'hit-and-run') {
+              newStage = 'additional_collector_review';
+              newCurrentRoles = ['additional-collector'];
+            } else {
+              newStage = 'additional_collector_review';
+              newCurrentRoles = ['additional-collector'];
+            }
             newStatus = 'pending';
             newRemarks.push({
-              stage: 7,
+              stage: caseDoc.caseType === 'hit-and-run' ? 6 : 7,
               remark: remark || 'Rejected by Collector',
               userId: actionUserId,
               date: new Date(),
             });
           } else if (action === 'terminate') {
-            newStage = 'closed';
-            newStatus = 'rejected';
+            newStage = 'terminated';
+            newStatus = 'terminated';
+            newCurrentRoles = ['tehsildar'];
             newRemarks.push({
-              stage: 7,
+              stage: caseDoc.caseType === 'hit-and-run' ? 6 : 7,
               remark: remark || 'Terminated by Collector',
               userId: actionUserId,
               date: new Date(),
@@ -941,8 +937,24 @@ export class CaseService {
     }
   }
 
-  // Get valid actions for a specific stage and role
-  getValidActions(stage: string, userRole: string): string[] {
+  // Get valid actions for a specific stage and role based on case type
+  getValidActions(
+    stage: string,
+    userRole: string,
+    caseType: string = 'unnatural-death'
+  ): string[] {
+    if (caseType === 'hit-and-run') {
+      return this.getHitAndRunValidActions(stage, userRole);
+    }
+
+    return this.getUnnaturalDeathValidActions(stage, userRole);
+  }
+
+  // Get valid actions for unnatural death cases
+  private getUnnaturalDeathValidActions(
+    stage: string,
+    userRole: string
+  ): string[] {
     const validActionsByStageAndRole: Record<
       string,
       Record<string, string[]>
@@ -974,6 +986,42 @@ export class CaseService {
       },
       closed: {
         tehsildar: [], // No actions allowed in closed stage
+      },
+    };
+
+    return validActionsByStageAndRole[stage]?.[userRole] || [];
+  }
+
+  // Get valid actions for hit-and-run cases
+  private getHitAndRunValidActions(stage: string, userRole: string): string[] {
+    const validActionsByStageAndRole: Record<
+      string,
+      Record<string, string[]>
+    > = {
+      created: {
+        tehsildar: ['forward'],
+      },
+      doc_upload: {
+        tehsildar: ['forward'],
+        'thana-incharge': ['forward'],
+      },
+      sdm_review: {
+        sdm: ['approve', 'reject'],
+      },
+      rahat_shakha_review: {
+        'rahat-shakha': ['approve', 'reject'],
+      },
+      additional_collector_review: {
+        'additional-collector': ['approve', 'reject'],
+      },
+      collector_approval: {
+        collector: ['approve', 'reject', 'terminate'],
+      },
+      closed: {
+        tehsildar: [], // No actions allowed in closed stage
+      },
+      terminated: {
+        tehsildar: [], // No actions allowed in terminated stage
       },
     };
 
@@ -1014,20 +1062,42 @@ export class CaseService {
         });
       }
 
-      const availableActions = this.getValidActions(caseDoc.stage, userRole);
+      const availableActions = this.getValidActions(
+        caseDoc.stage,
+        userRole,
+        caseDoc.caseType
+      );
 
-      // Determine next stage based on current stage
-      const nextStageMap: Record<string, string> = {
-        created: 'doc_upload',
-        doc_upload: 'sdm_review',
-        sdm_review: 'rahat_shakha_review',
-        rahat_shakha_review: 'oic_review',
-        oic_review: 'additional_collector_review',
-        additional_collector_review: 'collector_approval',
-        collector_approval: 'additional_collector_2',
-        additional_collector_2: 'closed',
-        closed: 'closed',
+      // Determine next stage based on current stage and case type
+      const getNextStageMap = (caseType: string): Record<string, string> => {
+        if (caseType === 'hit-and-run') {
+          return {
+            created: 'doc_upload',
+            doc_upload: 'sdm_review',
+            sdm_review: 'rahat_shakha_review',
+            rahat_shakha_review: 'additional_collector_review',
+            additional_collector_review: 'collector_approval',
+            collector_approval: 'closed',
+            closed: 'closed',
+            terminated: 'terminated',
+          };
+        } else {
+          return {
+            created: 'doc_upload',
+            doc_upload: 'sdm_review',
+            sdm_review: 'rahat_shakha_review',
+            rahat_shakha_review: 'oic_review',
+            oic_review: 'additional_collector_review',
+            additional_collector_review: 'collector_approval',
+            collector_approval: 'additional_collector_2',
+            additional_collector_2: 'closed',
+            closed: 'closed',
+            terminated: 'terminated',
+          };
+        }
       };
+
+      const nextStageMap = getNextStageMap(caseDoc.caseType);
 
       return {
         caseId: caseDoc.caseId,

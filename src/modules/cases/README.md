@@ -2,7 +2,23 @@
 
 ## Overview
 
-The Case Management API enables efficient processing of financial assistance cases through a 9-stage workflow. This system allows tehsildars to create cases with victim details, auto-assign users for different roles, and manage the entire case lifecycle through hierarchical reviews with approve/reject/terminate options.
+The Case Management API enables efficient processing of financial assistance cases through different workflows based on case type. This system allows tehsildars to create cases with victim details, auto-assign users for different roles, and manage the entire case lifecycle through hierarchical reviews with approve/reject/terminate options.
+
+## Case Types
+
+The system supports two types of cases with different workflows:
+
+### 1. Unnatural Death Cases
+
+- **Workflow**: 9-stage process
+- **Stages**: Created → Document Upload → SDM Review → Rahat Shakha Review → OIC Review → Additional Collector Review → Collector Approval → Additional Collector 2 → Closed
+- **Description**: Full workflow for unnatural death cases requiring comprehensive review
+
+### 2. Hit-and-Run Cases
+
+- **Workflow**: 6-stage process
+- **Stages**: Created → Document Upload → SDM Review → Rahat Shakha Review → Additional Collector Review → Collector Approval → Closed
+- **Description**: Simplified workflow for hit-and-run cases, skipping OIC review and Additional Collector 2 stage
 
 ## Base URL
 
@@ -34,14 +50,16 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 
 ## Workflow Stages
 
-### 1. Created
+### Unnatural Death Cases (9-stage workflow)
+
+#### 1. Created
 
 - **Roles**: `['tehsildar']`
 - **Actions**: `['forward']`
 - **Description**: Case created with victim details
 - **Next Stage**: `doc_upload`
 
-### 2. Document Upload
+#### 2. Document Upload
 
 - **Roles**: `['tehsildar', 'thana-incharge']`
 - **Actions**: `['forward']`
@@ -49,7 +67,7 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 - **Required Documents**: 3
 - **Next Stage**: `sdm_review`
 
-### 3. SDM Review
+#### 3. SDM Review
 
 - **Roles**: `['sdm']`
 - **Actions**: `['approve', 'reject']`
@@ -57,7 +75,7 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 - **Next Stage**: `rahat_shakha_review`
 - **Reject Stage**: `doc_upload`
 
-### 4. Rahat Shakha Review
+#### 4. Rahat Shakha Review
 
 - **Roles**: `['rahat-shakha']`
 - **Actions**: `['approve', 'reject']`
@@ -65,7 +83,7 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 - **Next Stage**: `oic_review`
 - **Reject Stage**: `sdm_review`
 
-### 5. OIC Review
+#### 5. OIC Review
 
 - **Roles**: `['oic']`
 - **Actions**: `['approve', 'reject']`
@@ -73,7 +91,7 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 - **Next Stage**: `additional_collector_review`
 - **Reject Stage**: `rahat_shakha_review`
 
-### 6. Additional Collector Review
+#### 6. Additional Collector Review
 
 - **Roles**: `['additional-collector']`
 - **Actions**: `['approve', 'reject']`
@@ -81,23 +99,80 @@ The system uses a `roleUserMap` field to track which users are assigned to each 
 - **Next Stage**: `collector_approval`
 - **Reject Stage**: `oic_review`
 
-### 7. Collector Approval
+#### 7. Collector Approval
 
 - **Roles**: `['collector']`
 - **Actions**: `['approve', 'reject', 'terminate']`
 - **Description**: Collector makes final decision
 - **Next Stage**: `additional_collector_2`
 - **Reject Stage**: `additional_collector_review`
-- **Terminate Stage**: `closed`
+- **Terminate Stage**: `terminated`
 
-### 8. Notice Release
+#### 8. Notice Release
 
 - **Roles**: `['additional-collector']`
 - **Actions**: `['release_notice']`
 - **Description**: Release notice to proceed
 - **Next Stage**: `closed`
 
-### 9. Closed
+#### 9. Closed
+
+- **Roles**: `['tehsildar']`
+- **Actions**: `[]`
+- **Description**: Case closed and payment processed
+- **Final**: true
+
+### Hit-and-Run Cases (6-stage workflow)
+
+#### 1. Created
+
+- **Roles**: `['tehsildar']`
+- **Actions**: `['forward']`
+- **Description**: Case created with victim details
+- **Next Stage**: `doc_upload`
+
+#### 2. Document Upload
+
+- **Roles**: `['tehsildar', 'thana-incharge']`
+- **Actions**: `['forward']`
+- **Description**: Upload required documents (Patwari Inspection, Postmortem Report, Inspection Report)
+- **Required Documents**: 3
+- **Next Stage**: `sdm_review`
+
+#### 3. SDM Review
+
+- **Roles**: `['sdm']`
+- **Actions**: `['approve', 'reject']`
+- **Description**: SDM reviews case and documents
+- **Next Stage**: `rahat_shakha_review`
+- **Reject Stage**: `doc_upload`
+
+#### 4. Rahat Shakha Review
+
+- **Roles**: `['rahat-shakha']`
+- **Actions**: `['approve', 'reject']`
+- **Description**: Rahat Shakha reviews case
+- **Next Stage**: `additional_collector_review`
+- **Reject Stage**: `sdm_review`
+
+#### 5. Additional Collector Review
+
+- **Roles**: `['additional-collector']`
+- **Actions**: `['approve', 'reject']`
+- **Description**: Additional Collector reviews case
+- **Next Stage**: `collector_approval`
+- **Reject Stage**: `rahat_shakha_review`
+
+#### 6. Collector Approval
+
+- **Roles**: `['collector']`
+- **Actions**: `['approve', 'reject', 'terminate']`
+- **Description**: Collector makes final decision
+- **Next Stage**: `closed` (automatically closed on approve)
+- **Reject Stage**: `additional_collector_review`
+- **Terminate Stage**: `terminated`
+
+#### 7. Closed
 
 - **Roles**: `['tehsildar']`
 - **Actions**: `[]`
@@ -134,6 +209,8 @@ Creates a new case with victim details and initializes the workflow.
 
 ```json
 {
+  "caseType": "unnatural-death",
+  "thanaInchargeId": "thana_incharge_user_id",
   "victim": {
     "name": "string",
     "dob": "2020-01-01T00:00:00.000Z",
@@ -145,10 +222,14 @@ Creates a new case with victim details and initializes the workflow.
       "contact": "string",
       "relation": "string"
     }
-  },
-  "thanaInchargeId": "string"
+  }
 }
 ```
+
+**Case Type Options**:
+
+- `unnatural-death`: Full 9-stage workflow with OIC review and additional collector 2 stage
+- `hit-and-run`: Simplified 6-stage workflow without OIC review and additional collector 2 stage
 
 **Response**:
 
@@ -804,10 +885,12 @@ When actions are attempted on invalid stages:
 ### Testing with cURL
 
 ```bash
-# Create a case
+# Create an unnatural death case
 curl -X POST http://localhost:3001/api/v1/cases \
   -H "Content-Type: application/json" \
   -d '{
+    "caseType": "unnatural-death",
+    "thanaInchargeId": "thana_incharge_user_id",
     "victim": {
       "name": "John Doe",
       "dob": "1980-01-01T00:00:00.000Z",
@@ -819,8 +902,27 @@ curl -X POST http://localhost:3001/api/v1/cases \
         "contact": "1234567890",
         "relation": "spouse"
       }
-    },
-    "thanaInchargeId": "thana_incharge_user_id"
+    }
+  }'
+
+# Create a hit-and-run case
+curl -X POST http://localhost:3001/api/v1/cases \
+  -H "Content-Type: application/json" \
+  -d '{
+    "caseType": "hit-and-run",
+    "thanaInchargeId": "thana_incharge_user_id",
+    "victim": {
+      "name": "John Doe",
+      "dob": "1980-01-01T00:00:00.000Z",
+      "dod": "2024-12-01T00:00:00.000Z",
+      "address": "123 Main St, City",
+      "description": "Hit and run victim",
+      "relative": {
+        "name": "Jane Doe",
+        "contact": "1234567890",
+        "relation": "spouse"
+      }
+    }
   }'
 
 # Get pending cases

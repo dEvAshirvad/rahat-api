@@ -23,10 +23,28 @@ router.post('/', async (req: Request, res: Response) => {
       },
     });
     const userRole = req.user?.rahatRole || 'user';
+    const { caseType, thanaInchargeId } = req.body;
+
+    if (!caseType || !['unnatural-death', 'hit-and-run'].includes(caseType)) {
+      throw new APIError({
+        STATUS: 400,
+        TITLE: 'Invalid Case Type',
+        MESSAGE: 'Case type must be either "unnatural-death" or "hit-and-run"',
+      });
+    }
+
+    if (!thanaInchargeId) {
+      throw new APIError({
+        STATUS: 400,
+        TITLE: 'Missing Thana Incharge ID',
+        MESSAGE: 'Thana incharge ID is required',
+      });
+    }
 
     const newCase = await caseService.createCase(
       validatedData,
-      req.body.thanaInchargeId, // Pass thana incharge ID
+      caseType,
+      thanaInchargeId,
       req.user!.id,
       userRole
     );

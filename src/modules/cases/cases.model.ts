@@ -26,9 +26,16 @@ const stageZodEnum = z.enum([
   'collector_approval',
   'additional_collector_2',
   'closed',
+  'terminated',
 ]);
 
-const statusZodEnum = z.enum(['pending', 'approved', 'rejected', 'closed']);
+const statusZodEnum = z.enum([
+  'pending',
+  'approved',
+  'rejected',
+  'closed',
+  'terminated',
+]);
 
 const roleZodEnum = z.enum([
   'tehsildar',
@@ -70,8 +77,11 @@ const roleUserMapZodSchema = z.object({
   collector: z.string().optional(),
 });
 
+const caseTypeZodEnum = z.enum(['unnatural-death', 'hit-and-run']);
+
 const caseZodSchema = z.object({
   caseId: z.string(),
+  caseType: caseTypeZodEnum,
   roleUserMap: roleUserMapZodSchema,
   victim: victimZodSchema,
   stage: stageZodEnum,
@@ -87,6 +97,7 @@ const caseZodSchema = z.object({
 
 const createZodCaseSchema = caseZodSchema.omit({
   caseId: true,
+  caseType: true,
   stage: true,
   status: true,
   roleUserMap: true,
@@ -129,6 +140,11 @@ const caseSchema = new mongoose.Schema<Case>(
       required: true,
       default: generateCaseId,
     },
+    caseType: {
+      type: String,
+      enum: ['hit-and-run', 'unnatural-death'],
+      required: true,
+    },
     roleUserMap: {
       tehsildar: { type: String, required: false },
       'thana-incharge': { type: String, required: false },
@@ -162,12 +178,13 @@ const caseSchema = new mongoose.Schema<Case>(
         'collector_approval',
         'additional_collector_2',
         'closed',
+        'terminated',
       ],
       default: 'created',
     },
     status: {
       type: String,
-      enum: ['pending', 'approved', 'rejected', 'closed'],
+      enum: ['pending', 'approved', 'rejected', 'closed', 'terminated'],
       default: 'pending',
     },
     currentRoles: [
