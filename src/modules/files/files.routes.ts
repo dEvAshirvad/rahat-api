@@ -16,6 +16,10 @@ import { FileInput } from './files.model';
 const router = Router();
 const fileService = new FileService();
 
+/** Normalize route param to string (Express types can be string | string[]). */
+const paramStr = (v: string | string[] | undefined): string =>
+  Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
+
 // Upload single file
 router.post(
   '/upload',
@@ -260,7 +264,7 @@ router.get('/', async (req: Request, res: Response) => {
 // Get file by ID
 router.get('/:fileId', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
 
     // Get user role from request (you may need to adjust this based on your auth setup)
     const userRole = (req.user as any)?.role || 'user';
@@ -293,7 +297,7 @@ router.get('/:fileId', async (req: Request, res: Response) => {
 // Download file
 router.get('/:fileId/download', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
 
     // Get user role from request (you may need to adjust this based on your auth setup)
     const userRole = (req.user as any)?.role || 'user';
@@ -361,7 +365,7 @@ router.get('/:fileId/download', async (req: Request, res: Response) => {
 // Serve file (for viewing in browser)
 router.get('/:fileId/serve', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
 
     // Get user role from request (you may need to adjust this based on your auth setup)
     const userRole = (req.user as any)?.role || 'user';
@@ -427,7 +431,8 @@ router.get(
   '/:fileId/compressed/:format',
   async (req: Request, res: Response) => {
     try {
-      const { fileId, format } = req.params;
+      const fileId = paramStr(req.params.fileId);
+      const format = paramStr(req.params.format);
 
       // Get user role from request (you may need to adjust this based on your auth setup)
       const userRole = (req.user as any)?.role || 'user';
@@ -531,7 +536,8 @@ router.get(
   '/entity/:entityType/:entityId',
   async (req: Request, res: Response) => {
     try {
-      const { entityType, entityId } = req.params;
+      const entityType = paramStr(req.params.entityType);
+      const entityId = paramStr(req.params.entityId);
 
       // Get user role from request (you may need to adjust this based on your auth setup)
       const userRole = (req.user as any)?.role || 'user';
@@ -581,7 +587,7 @@ router.get('/public/list', async (req: Request, res: Response) => {
 // Update file metadata
 router.put('/:fileId', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
     const updateData = {
       description: req.body.description,
       tags: req.body.tags
@@ -620,7 +626,7 @@ router.put('/:fileId', async (req: Request, res: Response) => {
 // Delete file
 router.delete('/:fileId', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
 
     // Get user role from request (you may need to adjust this based on your auth setup)
     const userRole = (req.user as any)?.role || 'user';
@@ -743,7 +749,8 @@ router.post(
   '/compress/entity/:entityType/:entityId',
   async (req: Request, res: Response) => {
     try {
-      const { entityType, entityId } = req.params;
+      const entityType = paramStr(req.params.entityType);
+      const entityId = paramStr(req.params.entityId);
 
       // Get user role from request (you may need to adjust this based on your auth setup)
       const userRole = (req.user as any)?.role || 'user';
@@ -809,7 +816,7 @@ router.post(
   '/:fileId/metadata/extract',
   async (req: Request, res: Response) => {
     try {
-      const { fileId } = req.params;
+      const fileId = paramStr(req.params.fileId);
 
       // Get user role from request (you may need to adjust this based on your auth setup)
       const userRole = (req.user as any)?.role || 'user';
@@ -839,7 +846,7 @@ router.post(
   '/:fileId/metadata/location',
   async (req: Request, res: Response) => {
     try {
-      const { fileId } = req.params;
+      const fileId = paramStr(req.params.fileId);
       const {
         latitude,
         longitude,
@@ -893,7 +900,7 @@ router.post(
 // Add custom metadata to file
 router.post('/:fileId/metadata/custom', async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.params;
+    const fileId = paramStr(req.params.fileId);
     const { key, value } = req.body;
 
     if (!key || value === undefined) {

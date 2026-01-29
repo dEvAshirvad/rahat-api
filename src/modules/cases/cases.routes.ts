@@ -11,6 +11,10 @@ import { db } from '@/configs/db/mongodb';
 const router = Router();
 const caseService = new CaseService();
 
+/** Normalize route param to string (Express types can be string | string[]). */
+const paramStr = (v: string | string[] | undefined): string =>
+  Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
+
 // Create a new case
 router.post('/', async (req: Request, res: Response) => {
   try {
@@ -217,7 +221,7 @@ router.get('/ready-to-close', async (req: Request, res: Response) => {
 // Get case by ID
 router.get('/:caseId', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const userRole = req.user?.rahatRole || 'user';
     const caseDoc = await caseService.getCaseById(
       caseId,
@@ -253,7 +257,7 @@ router.get('/:caseId', async (req: Request, res: Response) => {
 // Get case workflow status and available actions
 router.get('/:caseId/workflow/status', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const userRole = req.user?.rahatRole || 'user';
     const workflowStatus = await caseService.getCaseWorkflowStatus(
       caseId,
@@ -289,7 +293,7 @@ router.get('/:caseId/workflow/status', async (req: Request, res: Response) => {
 // Update case workflow
 router.put('/:caseId/workflow', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const { action, remark } = req.body;
 
     if (!action) {
@@ -358,7 +362,7 @@ router.put('/:caseId/workflow', async (req: Request, res: Response) => {
 // Upload documents to case
 router.post('/:caseId/documents', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const { documents } = req.body;
 
     if (!documents || !Array.isArray(documents) || documents.length === 0) {
@@ -435,7 +439,7 @@ router.post('/:caseId/documents', async (req: Request, res: Response) => {
 // Close case and create payment
 router.post('/:caseId/close', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const { amount, remark, paymentMethod, beneficiaryDetails } = req.body;
 
     const userRole = req.user?.rahatRole || 'user';
@@ -515,7 +519,7 @@ router.post('/:caseId/close', async (req: Request, res: Response) => {
 // Generate case PDF
 router.get('/:caseId/pdf', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const userRole = req.user?.rahatRole || 'user';
 
     // Get case data
@@ -560,7 +564,7 @@ router.get('/:caseId/pdf', async (req: Request, res: Response) => {
 // Generate final case PDF (for closed cases)
 router.get('/:caseId/final-pdf', async (req: Request, res: Response) => {
   try {
-    const { caseId } = req.params;
+    const caseId = paramStr(req.params.caseId);
     const userRole = req.user?.rahatRole || 'user';
 
     // Get case data

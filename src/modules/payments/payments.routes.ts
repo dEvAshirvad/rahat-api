@@ -11,6 +11,10 @@ import logger from '@/configs/logger';
 const router = Router();
 const paymentService = new PaymentService();
 
+/** Normalize route param to string (Express types can be string | string[]). */
+const paramStr = (v: string | string[] | undefined): string =>
+  Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
+
 // Create a new payment
 router.post('/', async (req: Request, res: Response) => {
   try {
@@ -171,7 +175,7 @@ router.get('/my-payments', async (req: Request, res: Response) => {
 // Get payment by ID
 router.get('/:paymentId', async (req: Request, res: Response) => {
   try {
-    const { paymentId } = req.params;
+    const paymentId = paramStr(req.params.paymentId);
     const userRole = req.user?.rahatRole || req.user?.role || 'user';
 
     const payment = await paymentService.getPaymentById(
@@ -208,7 +212,7 @@ router.get('/:paymentId', async (req: Request, res: Response) => {
 // Update payment
 router.put('/:paymentId', async (req: Request, res: Response) => {
   try {
-    const { paymentId } = req.params;
+    const paymentId = paramStr(req.params.paymentId);
     const validatedData = updateZodPaymentSchema.parse(req.body);
     const userRole = req.user?.rahatRole || req.user?.role || 'user';
 
@@ -247,7 +251,7 @@ router.put('/:paymentId', async (req: Request, res: Response) => {
 // Delete payment
 router.delete('/:paymentId', async (req: Request, res: Response) => {
   try {
-    const { paymentId } = req.params;
+    const paymentId = paramStr(req.params.paymentId);
     const userRole = req.user?.rahatRole || req.user?.role || 'user';
 
     await paymentService.deletePayment(paymentId, req.user!.id, userRole);
@@ -279,7 +283,7 @@ router.delete('/:paymentId', async (req: Request, res: Response) => {
 // Update payment status
 router.patch('/:paymentId/status', async (req: Request, res: Response) => {
   try {
-    const { paymentId } = req.params;
+    const paymentId = paramStr(req.params.paymentId);
     const { status, remark } = req.body;
 
     if (!status) {
@@ -404,7 +408,7 @@ router.patch('/bulk/status', async (req: Request, res: Response) => {
 // Search payments
 router.get('/search/:searchTerm', async (req: Request, res: Response) => {
   try {
-    const { searchTerm } = req.params;
+    const searchTerm = paramStr(req.params.searchTerm);
     const {
       page = 1,
       limit = 10,
